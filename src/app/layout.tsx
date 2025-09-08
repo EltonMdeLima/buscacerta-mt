@@ -1,13 +1,17 @@
 // src/app/layout.tsx
-import { Provider } from "@/components/Provider";
+"use client"; // Esta diretiva é necessária para usar hooks do React
+
+import { SessionProvider } from "next-auth/react";
 import "./globals.css";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-br">
       <body>
-        {/* Agora, envolvemos a aplicação com o nosso componente de cliente `Provider` */}
-        <Provider>{children}</Provider>
+        {/* Envolve toda a aplicação com o SessionProvider */}
+        <SessionProvider>
+          {children}
+        </SessionProvider>
       </body>
     </html>
   );
