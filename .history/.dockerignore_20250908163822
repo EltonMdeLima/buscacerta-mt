@@ -1,0 +1,12 @@
+# Exclua pastas de dependências
+node_modules
+.next
+
+# Exclua arquivos e pastas temporárias
+tmp/
+dist/
+.env
+
+# Exclua arquivos de logs e de sistema
+npm-debug.log*
+.DS_Store

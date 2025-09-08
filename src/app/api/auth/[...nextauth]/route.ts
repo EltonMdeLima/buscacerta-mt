@@ -8,12 +8,14 @@ import CredentialsProvider from "next-auth/providers/credentials";
 declare module "next-auth" {
   interface Session {
     accessToken?: string;
+    refreshToken?: string;
   }
   interface User {
     accessToken?: string;
     refreshToken?: string;
   }
 }
+
 declare module "next-auth/jwt" {
   interface JWT {
     accessToken?: string;
@@ -22,10 +24,13 @@ declare module "next-auth/jwt" {
   }
 }
 
+// URL base da API
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
 // Função auxiliar para renovar o token
 async function refreshAccessToken(refreshToken: string) {
   try {
-    const response = await fetch(`${process.env.API_URL}/v1/refresh-token`, {
+    const response = await fetch(`${API_URL}/v1/refresh-token`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -35,7 +40,7 @@ async function refreshAccessToken(refreshToken: string) {
     const refreshedTokens = await response.json();
     if (!response.ok) {
       console.error("Erro da API ao renovar o token:", refreshedTokens);
-      throw refreshedTokens;
+      return null;
     }
     return {
       ...refreshedTokens,
@@ -57,59 +62,54 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        // --- CÓDIGO TEMPORÁRIO PARA TESTE USANDO VARIÁVEIS DE AMBIENTE ---
-        const TEST_LOGIN = process.env.TEST_LOGIN;
-        const TEST_PASSWORD = process.env.TEST_PASSWORD;
-
-        if (credentials?.login === TEST_LOGIN && credentials?.password === TEST_PASSWORD) {
-          // Se as credenciais de teste forem válidas, retorne um objeto de usuário.
-          return {
-            id: 'test-user-id',
-            name: 'Usuário de Teste',
-            email: 'teste@example.com',
-            accessToken: 'fake-access-token',
-            refreshToken: 'fake-refresh-token',
-          };
+        // Assegura que as credenciais existam antes de prosseguir
+        if (!credentials) {
+          return null;
         }
 
-        // --- FIM DO CÓDIGO TEMPORÁRIO ---
-
-        // Comente o código de teste acima e descomente o código abaixo
-        // quando tiver as credenciais reais da API.
-        /*
         try {
-          const res = await fetch(`${process.env.API_URL}/v1/login`, {
+          // Chama o endpoint de login da sua API
+          const res = await fetch(`${API_URL}/api/login`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ login: credentials?.login, password: credentials?.password }),
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ login: credentials.login, password: credentials.password }),
           });
 
-          const user = await res.json();
-          if (res.ok && user) {
+          // Se a resposta da API for OK, extrai o usuário e seus tokens
+          if (res.ok) {
+            const user = await res.json();
+            // Retorna o objeto de usuário esperado pelo NextAuth.js
             return {
               id: user.login,
               accessToken: user.accessToken,
               refreshToken: user.refreshToken,
             };
           }
+
+          // Retorna null em caso de falha de autenticação
           return null;
         } catch (error) {
           console.error("Erro no login:", error);
+          // Em caso de erro, retorna null para indicar a falha
           return null;
         }
-        */
       },
     }),
   ],
   session: { strategy: "jwt" },
   callbacks: {
     async jwt({ token, user }) {
+      // O 'user' é um objeto que só é passado na primeira vez que o token JWT é criado
       if (user) {
         const typedUser = user as { accessToken?: string; refreshToken?: string };
         token.accessToken = typedUser.accessToken;
         token.refreshToken = typedUser.refreshToken;
+        // Define uma data de expiração para o token no JWT
         token.expiresAt = Date.now() + 60 * 60 * 1000;
       }
+      // Se o token estiver expirado, tenta renová-lo
       if (Date.now() > (token.expiresAt || 0)) {
         const refreshedTokens = await refreshAccessToken(token.refreshToken as string);
         if (refreshedTokens) {
@@ -124,6 +124,7 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
+      // Copia o accessToken do token para a sessão
       session.accessToken = token.accessToken;
       return session;
     },

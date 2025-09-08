@@ -1,0 +1,52 @@
+# -----------------------------------------------------------------------------
+# Dockerfile - Corrected for Next.js Build
+# -----------------------------------------------------------------------------
+
+# --- Stage 1: Build the application ---
+# We use a Node.js image to install all dependencies and build the app.
+# This stage contains all devDependencies required for the build process.
+FROM node:20-alpine AS builder
+
+# Set the working directory inside the container.
+WORKDIR /app
+
+# Copy the package.json and package-lock.json files first to leverage Docker's
+# layer caching. This step only runs when the dependency files change.
+COPY package.json package-lock.json ./
+
+# Install all dependencies, including development dependencies like 'typescript'.
+# This is crucial for the 'npm run build' step to succeed.
+RUN npm install
+
+# Copy the rest of the application source code into the container.
+COPY . .
+
+# Build the application for production. The '--turbopack' flag is kept from your
+# original command. The output will be in the '.next' folder.
+RUN npm run build -- --turbopack
+
+# --- Stage 2: Create a lean production image ---
+# This stage is for the final, production-ready image. It is much smaller
+# because it only includes what's needed to run the application, not build it.
+FROM node:20-alpine AS runner
+
+# Set the working directory.
+WORKDIR /app
+
+# The build artifacts from the builder stage will be copied here.
+# Copy only the necessary files for running the application.
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.env.production ./.env.production
+
+# Set the API URL as an environment variable, using the build arg.
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+
+# Expose the port where the Next.js app will run.
+EXPOSE 3000
+
+# Start the Next.js application in production mode.
+CMD ["npm", "start"]
