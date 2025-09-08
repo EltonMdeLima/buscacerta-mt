@@ -105,8 +105,9 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.accessToken = (user as any).accessToken;
-        token.refreshToken = (user as any).refreshToken;
+        const typedUser = user as { accessToken?: string; refreshToken?: string };
+        token.accessToken = typedUser.accessToken;
+        token.refreshToken = typedUser.refreshToken;
         token.expiresAt = Date.now() + 60 * 60 * 1000;
       }
       if (Date.now() > (token.expiresAt || 0)) {
@@ -123,7 +124,7 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      (session as any).accessToken = token.accessToken;
+      session.accessToken = token.accessToken;
       return session;
     },
   },

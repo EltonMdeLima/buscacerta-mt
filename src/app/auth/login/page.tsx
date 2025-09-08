@@ -29,7 +29,7 @@ export default function LoginPage() {
   useEffect(() => {
     // Redireciona para a página inicial se o usuário já estiver autenticado
     if (status === "authenticated") {
-      router.push("/");
+      router.push("/home");
     }
   }, [status, router]);
 
